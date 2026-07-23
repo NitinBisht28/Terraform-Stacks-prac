@@ -4,18 +4,21 @@ This repository demonstrates how to manage AWS infrastructure using **Terraform 
 
 The project is organized into independent Terraform configurations that are orchestrated through a Terraform Stack.
 
+---
+
 ## Architecture
 
-```
+```text
                   ┌─────────────────────────────┐
-                  │    remote-backend           │
-                  │ (Bootstrap Remote Backend)  │
+                  │      remote-backend         │
+                  │  (Bootstrap Remote Backend) │
                   └─────────────┬───────────────┘
                                 │
-              Creates S3 Bucket & DynamoDB Table
+                    Creates S3 Backend Bucket
                                 │
                                 ▼
-                 Remote Terraform State Backend
+                Remote Terraform State Backend
+                    (S3 + use_lockfile = true)
                                 │
              ┌──────────────────┴──────────────────┐
              ▼                                     ▼
@@ -25,6 +28,8 @@ The project is organized into independent Terraform configurations that are orch
                             ▼
                   Terraform Stack (HCP)
 ```
+
+---
 
 ## Repository Structure
 
@@ -55,42 +60,49 @@ terraform/
     └── variables.tf
 ```
 
+---
+
 ## Project Components
 
 ### `remote-backend`
 
-This configuration bootstraps the Terraform remote backend.
+This configuration bootstraps the Terraform remote backend by provisioning an **Amazon S3 bucket** for storing Terraform state.
 
-It provisions:
+The backend uses Terraform's native S3 locking mechanism:
 
-- Amazon S3 Bucket for Terraform state
-- DynamoDB Table for state locking (if configured)
+```hcl
+use_lockfile = true
+```
 
-This is executed **only once** before deploying the remaining infrastructure.
+This configuration is executed **once** before deploying the remaining infrastructure.
 
 ---
 
 ### `vpc`
 
-Creates the AWS networking infrastructure.
+Contains the Terraform configuration for provisioning AWS networking resources.
+
+The configuration stores its Terraform state in the remote S3 backend created by `remote-backend`.
 
 ---
 
 ### `ecs`
 
-Creates the ECS infrastructure using a reusable Terraform module.
+Contains the Terraform configuration for provisioning Amazon ECS resources using a reusable Terraform module.
+
+Like the VPC configuration, it stores its Terraform state in the same remote S3 backend.
 
 ---
 
 ### `stack`
 
-Contains the Terraform Stack configuration used by **HCP Terraform** to orchestrate deployments of the VPC and ECS configurations.
+Contains the Terraform Stack configuration used by **HCP Terraform** to orchestrate deployments of the VPC and ECS Terraform configurations.
+
+---
 
 ## Deployment Workflow
 
-### Step 1
-
-Deploy the remote backend.
+### Step 1 – Bootstrap the Remote Backend
 
 ```bash
 cd remote-backend
@@ -98,39 +110,66 @@ terraform init
 terraform apply
 ```
 
-This creates the S3 backend used by the remaining configurations.
+This provisions the Amazon S3 bucket used as the remote Terraform backend.
 
 ---
 
-### Step 2
+### Step 2 – Configure the Backend
 
-Deploy the Stack from HCP Terraform.
+Both the **VPC** and **ECS** configurations are configured to use the S3 backend:
 
-The Stack orchestrates:
+- Remote Terraform state stored in Amazon S3
+- Native state locking using `use_lockfile = true`
+
+---
+
+### Step 3 – Deploy Using HCP Terraform
+
+Connect the repository to an HCP Terraform Stack.
+
+Stack working directory:
+
+```text
+stack/
+```
+
+The Stack orchestrates the deployment of:
 
 - VPC
 - ECS
 
-Both configurations use the remote S3 backend created during the bootstrap step.
+---
 
-## Technologies
+## Technologies Used
 
 - Terraform
 - Terraform Stacks
 - HCP Terraform
 - AWS
 - Amazon S3
-- Amazon ECS
 - Amazon VPC
+- Amazon ECS
+
+---
 
 ## Learning Objectives
 
-This repository demonstrates:
+This project demonstrates:
 
 - Terraform Stacks
 - HCP Terraform
 - Component-based deployments
-- Remote backend bootstrapping
-- Terraform modules
-- AWS infrastructure provisioning
-- Remote state management
+- Terraform Modules
+- Remote Backend Bootstrapping
+- Remote State Management
+- Native S3 State Locking (`use_lockfile`)
+- AWS Infrastructure as Code
+
+---
+
+## Prerequisites
+
+- Terraform 1.13+
+- AWS Account
+- HCP Terraform Account
+- GitHub Repository
