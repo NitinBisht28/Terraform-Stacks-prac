@@ -1,7 +1,7 @@
-components "ecs"{
+component "ecs"{
     source = "../ecs"
 }
 
-components "vpc" {
+component "vpc" {
     source ="../vpc"
 }
