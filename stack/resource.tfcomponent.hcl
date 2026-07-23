@@ -1,4 +1,3 @@
-
 component "ecs"{
     source = "../ecs"
 

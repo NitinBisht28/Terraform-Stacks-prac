@@ -7,6 +7,7 @@ required_providers {
 
 variable "access_key" {
   description = "AWS access key"
+  sensitive = true
   type        = string
   ephemeral   = true
 }
